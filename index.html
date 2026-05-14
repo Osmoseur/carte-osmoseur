@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte Photos Clients — Martinique</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --sea: #0a3d5c; --turquoise: #00b4a0; --sand: #f5e6c8; --coral: #e8623a; --cream: #fdf8f0; --dark: #111; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--sea); color: var(--dark); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* ADMIN VISIBILITY */
+  body:not(.is-admin) .add-btn { display: none !important; }
+  body:not(.is-admin) .popup-footer { display: none !important; }
+  body:not(.is-admin) .client-actions { display: none !important; }
+  body:not(.is-admin) .gal-del { display: none !important; }
+
+  /* HEADER */
+  header { background: var(--sea); color: var(--cream); padding: 12px 24px; display: flex; align-items: center; gap: 14px; flex-shrink: 0; border-bottom: 2px solid var(--turquoise); z-index: 100; }
+  header h1 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; }
+  header h1 span { color: var(--turquoise); }
+  .counter { font-family: 'Syne', sans-serif; font-size: 0.82rem; background: var(--turquoise); color: white; padding: 4px 12px; border-radius: 20px; font-weight: 600; }
+  .spacer { flex: 1; }
+  .admin-badge { font-family: 'Syne', sans-serif; font-size: 0.72rem; font-weight: 700; background: var(--coral); color: white; padding: 4px 12px; border-radius: 20px; align-items: center; gap: 6px; display: none; }
+  body.is-admin .admin-badge { display: flex; }
+  .logout-btn { background: none; border: 1.5px solid rgba(255,255,255,0.3); color: var(--cream); border-radius: 8px; padding: 4px 10px; font-size: 0.72rem; font-family: 'Syne', sans-serif; font-weight: 600; cursor: pointer; transition: all 0.2s; display: none; }
+  body.is-admin .logout-btn { display: block; }
+  .logout-btn:hover { background: rgba(255,255,255,0.1); }
+
+  /* LAYOUT */
+  .app { display: flex; flex: 1; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar { width: 300px; flex-shrink: 0; background: var(--cream); display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid #ddd; }
+  .sidebar-header { padding: 14px; background: var(--sand); border-bottom: 1px solid #ddd; }
+  .sidebar-header h2 { font-family: 'Syne', sans-serif; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--sea); margin-bottom: 8px; }
+  .search-box { display: flex; align-items: center; background: white; border: 1.5px solid #ccc; border-radius: 8px; padding: 6px 10px; gap: 6px; }
+  .search-box input { border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; width: 100%; background: transparent; }
+  .photo-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .photo-list::-webkit-scrollbar { width: 4px; }
+  .photo-list::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
+
+  /* CLIENT CARD */
+  .client-item { background: white; border-radius: 10px; border: 2px solid transparent; transition: all 0.2s; overflow: hidden; }
+  .client-item:hover { border-color: var(--turquoise); }
+  .client-item.active { border-color: var(--coral); }
+  .client-item-header { display: flex; align-items: center; gap: 10px; padding: 10px; cursor: pointer; }
+  .client-thumb { width: 48px; height: 48px; border-radius: 8px; flex-shrink: 0; background: #eee; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; overflow: hidden; position: relative; }
+  .client-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .client-thumb .photo-count { position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.65); color: white; font-size: 0.58rem; font-weight: 700; border-radius: 4px; padding: 1px 4px; }
+  .client-info { flex: 1; min-width: 0; }
+  .client-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem; color: var(--sea); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .client-loc { font-size: 0.73rem; color: #666; margin-top: 2px; }
+  .client-date { font-size: 0.68rem; color: var(--turquoise); font-weight: 600; margin-top: 2px; }
+  .client-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .btn-del { width: 28px; height: 28px; border: none; border-radius: 7px; background: #fee; color: #c00; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; transition: all 0.15s; }
+  .btn-del:hover { background: #c00; color: white; }
+
+  /* ADD BUTTON */
+  .add-btn { margin: 10px; padding: 11px; background: var(--coral); color: white; border: none; border-radius: 10px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.2s, transform 0.1s; flex-shrink: 0; }
+  .add-btn:hover { background: #d4522e; transform: translateY(-1px); }
+
+  /* MAP */
+  .map-container { flex: 1; position: relative; overflow: hidden; }
+  .map-container iframe { width: 100%; height: 100%; border: none; display: block; }
+  .pins-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+  /* LOADING OVERLAY */
+  .loading-bar { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--turquoise); z-index: 60; display: none; animation: loadingAnim 1s infinite; }
+  @keyframes loadingAnim { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+  .loading-bar.visible { display: block; }
+  .loading-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(10,61,92,0.92); color: white; padding: 16px 24px; border-radius: 12px; font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.9rem; z-index: 60; display: none; align-items: center; gap: 10px; }
+  .loading-msg.visible { display: flex; }
+
+  /* POPUP */
+  .popup { position: absolute; background: rgba(255,255,255,0.97); border-radius: 14px; box-shadow: 0 8px 40px rgba(0,0,0,0.25); width: 280px; overflow: hidden; z-index: 50; display: none; animation: popIn 0.2s ease; pointer-events: all; }
+  .popup.visible { display: block; }
+  @keyframes popIn { from{opacity:0;transform:scale(0.9) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
+
+  .popup-gallery { width: 100%; height: 165px; position: relative; background: #ccc; overflow: hidden; }
+  .gallery-slides { position: absolute; inset: 0; }
+  .gallery-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3rem; opacity: 0; transition: opacity 0.25s; }
+  .gallery-slide.visible { opacity: 1; }
+  .gallery-slide img { width: 100%; height: 100%; object-fit: cover; }
+  .gallery-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 6px 8px; background: linear-gradient(transparent,rgba(0,0,0,0.55)); display: flex; align-items: center; gap: 6px; }
+  .gal-btn { background: rgba(255,255,255,0.85); border: none; border-radius: 50%; width: 26px; height: 26px; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .gal-btn:disabled { opacity: 0.3; cursor: default; }
+  .gal-counter { font-size: 0.7rem; color: white; font-weight: 700; background: rgba(0,0,0,0.4); padding: 2px 8px; border-radius: 10px; flex: 1; text-align: center; }
+  .gal-del { background: rgba(180,0,0,0.8); color: white; border: none; border-radius: 6px; padding: 3px 8px; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
+  .gal-del:hover { background: #c00; }
+  .popup-close { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.5); color: white; border: none; border-radius: 50%; width: 26px; height: 26px; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .popup-body { padding: 11px 14px 8px; }
+  .popup-client { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.95rem; color: var(--sea); }
+  .popup-loc { font-size: 0.75rem; color: #666; margin: 3px 0 5px; }
+  .popup-note { font-size: 0.78rem; color: #444; line-height: 1.4; }
+  .popup-date { margin-top: 6px; font-size: 0.7rem; color: var(--turquoise); font-weight: 600; }
+  .popup-footer { padding: 8px 12px 12px; display: flex; gap: 8px; }
+  .pop-add-btn { flex: 1; padding: 8px; background: var(--turquoise); color: white; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.76rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .pop-add-btn:hover { background: #009688; }
+  .pop-del-btn { padding: 8px 10px; background: #fee; color: #c00; border: 1.5px solid #fcc; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.76rem; cursor: pointer; }
+  .pop-del-btn:hover { background: #c00; color: white; border-color: #c00; }
+
+  /* MAP PIN */
+  .map-pin { position: absolute; transform: translate(-50%,-100%); cursor: pointer; pointer-events: all; transition: transform 0.15s; z-index: 20; }
+  .map-pin:hover { transform: translate(-50%,-100%) scale(1.2); z-index: 30; }
+  .map-pin.active { transform: translate(-50%,-100%) scale(1.3); z-index: 35; }
+  .pin-bubble { background: var(--coral); color: white; border-radius: 50% 50% 50% 0; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; box-shadow: 0 3px 10px rgba(0,0,0,0.3); border: 2px solid white; transform: rotate(-45deg); }
+  .pin-inner { transform: rotate(45deg); }
+  .map-pin.active .pin-bubble { background: var(--sea); }
+
+  /* MODALS */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200; display: none; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+  .modal-overlay.visible { display: flex; }
+  .modal { background: var(--cream); border-radius: 16px; width: 460px; max-width: 95vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.4); animation: popIn 0.25s ease; }
+  .modal-header { background: var(--sea); color: var(--cream); padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-radius: 16px 16px 0 0; position: sticky; top: 0; z-index: 5; }
+  .modal-header h3 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; }
+  .modal-close { background: none; border: none; color: var(--cream); font-size: 1.2rem; cursor: pointer; }
+  .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .field label { display: block; font-family: 'Syne', sans-serif; font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sea); margin-bottom: 5px; }
+  .field input, .field textarea { width: 100%; padding: 9px 12px; border: 1.5px solid #ccc; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.87rem; background: white; outline: none; transition: border-color 0.2s; }
+  .field input:focus, .field textarea:focus { border-color: var(--turquoise); }
+  .field textarea { resize: vertical; min-height: 65px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .file-drop { border: 2px dashed #bbb; border-radius: 10px; padding: 18px; text-align: center; cursor: pointer; transition: all 0.2s; background: white; position: relative; }
+  .file-drop:hover, .file-drop.drag { border-color: var(--turquoise); background: #f0fffe; }
+  .file-drop input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; border: none; padding: 0; }
+  .file-drop-icon { font-size: 1.8rem; margin-bottom: 4px; }
+  .file-drop p { font-size: 0.8rem; color: #666; }
+  .file-drop strong { color: var(--turquoise); }
+  .previews-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(75px,1fr)); gap: 7px; margin-top: 8px; }
+  .preview-card { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1; background: #eee; }
+  .preview-card img { width: 100%; height: 100%; object-fit: cover; }
+  .preview-card .gps-badge { position: absolute; bottom: 3px; left: 3px; background: var(--turquoise); color: white; font-size: 0.58rem; font-weight: 700; border-radius: 4px; padding: 1px 4px; }
+  .preview-card .rm-btn { position: absolute; top: 3px; right: 3px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; width: 19px; height: 19px; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .coord-hint { font-size: 0.73rem; color: #999; margin-top: 4px; }
+  .gps-banner { margin-top: 8px; padding: 8px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; }
+  .gps-ok { background: #e6faf8; color: #007a6e; border: 1.5px solid var(--turquoise); }
+  .gps-no { background: #fff5e6; color: #996600; border: 1.5px solid #ffaa00; }
+  .modal-footer { padding: 0 18px 18px; display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-cancel { padding: 10px 18px; background: #eee; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 600; cursor: pointer; }
+  .btn-save { padding: 10px 22px; background: var(--coral); color: white; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer; }
+  .btn-save:hover { background: #d4522e; }
+
+  /* CONFIRM */
+  .confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 300; display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+  .confirm-overlay.visible { display: flex; }
+  .confirm-box { background: white; border-radius: 14px; padding: 28px 24px; max-width: 340px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.3); text-align: center; animation: popIn 0.2s ease; }
+  .confirm-box .ci { font-size: 2.5rem; margin-bottom: 10px; }
+  .confirm-box h3 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; color: var(--sea); margin-bottom: 8px; }
+  .confirm-box p { font-size: 0.83rem; color: #555; line-height: 1.5; margin-bottom: 20px; }
+  .confirm-btns { display: flex; gap: 10px; justify-content: center; }
+  .cc { padding: 9px 20px; background: #eee; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 600; cursor: pointer; }
+  .co { padding: 9px 20px; background: #c00; color: white; border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer; }
+
+  /* LOCK BUTTON */
+  .lock-btn { position: fixed; bottom: 18px; right: 18px; z-index: 400; width: 40px; height: 40px; background: var(--sea); color: var(--cream); border: 2px solid rgba(255,255,255,0.2); border-radius: 50%; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,0.3); transition: all 0.2s; opacity: 0.35; }
+  .lock-btn:hover { opacity: 1; transform: scale(1.1); border-color: var(--turquoise); }
+  body.is-admin .lock-btn { background: var(--turquoise); border-color: white; opacity: 1; }
+
+  /* LOGIN MODAL */
+  .login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 500; display: none; align-items: center; justify-content: center; backdrop-filter: blur(5px); }
+  .login-overlay.visible { display: flex; }
+  .login-box { background: var(--cream); border-radius: 20px; padding: 36px 28px 28px; width: 320px; max-width: 92vw; box-shadow: 0 24px 64px rgba(0,0,0,0.45); text-align: center; animation: popIn 0.25s ease; }
+  .login-logo { font-size: 2.6rem; margin-bottom: 10px; }
+  .login-box h2 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--sea); margin-bottom: 4px; }
+  .login-box .sub { font-size: 0.8rem; color: #888; margin-bottom: 22px; }
+  .pw-wrap { position: relative; margin-bottom: 10px; }
+  .pw-wrap input { width: 100%; padding: 12px 44px 12px 16px; border: 2px solid #ddd; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 1rem; outline: none; transition: border-color 0.2s; letter-spacing: 0.12em; text-align: center; }
+  .pw-wrap input:focus { border-color: var(--turquoise); }
+  .pw-wrap input.err { border-color: var(--coral); animation: shake 0.35s ease; }
+  .eye-btn { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1rem; color: #aaa; }
+  .login-submit { width: 100%; padding: 13px; background: var(--sea); color: white; border: none; border-radius: 10px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; margin-top: 4px; }
+  .login-submit:hover { background: #0d4f78; }
+  .login-err { color: var(--coral); font-size: 0.78rem; font-weight: 600; min-height: 20px; margin-top: 8px; }
+  .login-dismiss { margin-top: 12px; font-size: 0.78rem; color: #bbb; background: none; border: none; cursor: pointer; }
+
+  /* EMPTY */
+  .empty-state { text-align: center; padding: 30px 16px; color: #aaa; font-size: 0.83rem; }
+  .empty-state .emoji { font-size: 2.2rem; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+  <h1>Photos Clients — <span>Martinique</span></h1>
+  <span class="counter" id="counter">Chargement…</span>
+  <div class="spacer"></div>
+  <span class="admin-badge">⚙️ Admin</span>
+  <button class="logout-btn" id="logoutBtn">Déconnexion</button>
+</header>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>📷 Clients</h2>
+      <div class="search-box">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="searchInput" placeholder="Rechercher un client…">
+      </div>
+    </div>
+    <div class="photo-list" id="photoList">
+      <div class="empty-state"><div class="emoji">⏳</div><p>Chargement des données…</p></div>
+    </div>
+    <button class="add-btn" id="openModalBtn">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      Ajouter un client
+    </button>
+  </aside>
+
+  <div class="map-container">
+    <iframe id="mainMap"
+      src="https://www.geoportail.gouv.fr/embed/visu.html?c=-60.98654051321273,14.657759455346877&z=11&l0=ORTHOIMAGERY.ORTHOPHOTOS::GEOPORTAIL:OGC:WMTS(1)&permalink=yes"
+      sandbox="allow-forms allow-scripts allow-same-origin" allowfullscreen></iframe>
+    <div class="pins-overlay" id="pinsOverlay"></div>
+    <div class="loading-bar" id="loadingBar"></div>
+    <div class="loading-msg" id="loadingMsg">⏳ Enregistrement en cours…</div>
+
+    <div class="popup" id="popup">
+      <button class="popup-close" id="popupClose">✕</button>
+      <div class="popup-gallery">
+        <div class="gallery-slides" id="gallerySlides"></div>
+        <div class="gallery-overlay">
+          <button class="gal-btn" id="galPrev">‹</button>
+          <span class="gal-counter" id="galCounter"></span>
+          <button class="gal-btn" id="galNext">›</button>
+          <button class="gal-del" id="galDelPhoto">🗑 Photo</button>
+        </div>
+      </div>
+      <div class="popup-body">
+        <div class="popup-client" id="popupClient"></div>
+        <div class="popup-loc" id="popupLoc"></div>
+        <div class="popup-note" id="popupNote"></div>
+        <div class="popup-date" id="popupDate"></div>
+      </div>
+      <div class="popup-footer">
+        <button class="pop-add-btn" id="popAddPhoto">
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Ajouter photo(s)
+        </button>
+        <button class="pop-del-btn" id="popDelClient">🗑 Client</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="lock-btn" id="lockBtn" title="Accès administrateur">🔒</button>
+
+<!-- LOGIN -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div class="login-logo">🔐</div>
+    <h2>Accès administrateur</h2>
+    <p class="sub">Osmoseur Caraïbes — Zone privée</p>
+    <div class="pw-wrap">
+      <input type="password" id="pwInput" placeholder="Mot de passe" autocomplete="current-password">
+      <button class="eye-btn" id="eyeBtn" tabindex="-1">👁</button>
+    </div>
+    <div class="login-err" id="loginErr"></div>
+    <button class="login-submit" id="loginSubmit">Se connecter</button>
+    <button class="login-dismiss" id="loginDismiss">Annuler</button>
+  </div>
+</div>
+
+<!-- MODAL : NOUVEAU CLIENT -->
+<div class="modal-overlay" id="modalNew">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📍 Nouveau client</h3>
+      <button class="modal-close" onclick="closeModal('modalNew')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Nom du client *</label><input type="text" id="nName" placeholder="Ex: M. Dubois"></div>
+      <div class="field"><label>Lieu / Commune *</label><input type="text" id="nLoc" placeholder="Ex: Fort-de-France…"></div>
+      <div class="field">
+        <label>Photos (une ou plusieurs)</label>
+        <div class="file-drop" id="nDrop">
+          <input type="file" id="nFile" accept="image/*" multiple>
+          <div class="file-drop-icon">🖼️</div>
+          <p><strong>Cliquez</strong> ou déposez vos images ici</p>
+          <p style="margin-top:3px;font-size:0.73rem;color:#bbb">JPG, PNG, WEBP — sélection multiple</p>
+        </div>
+        <div class="previews-grid" id="nGrid"></div>
+        <div id="nGps"></div>
+      </div>
+      <div class="field"><label>Note / Description</label><textarea id="nNote" placeholder="Intervention, travaux…"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Latitude *</label><input type="number" id="nLat" placeholder="14.65" step="0.0001"></div>
+        <div class="field"><label>Longitude *</label><input type="number" id="nLng" placeholder="-61.00" step="0.0001"></div>
+      </div>
+      <div class="coord-hint">💡 Clic droit sur <a href="https://maps.google.com" target="_blank">Google Maps</a> → copier les coordonnées. Extraites automatiquement si la photo a un GPS.</div>
+      <div class="field"><label>Date</label><input type="date" id="nDate"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modalNew')">Annuler</button>
+      <button class="btn-save" id="saveNewBtn">📌 Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL : AJOUTER PHOTOS -->
+<div class="modal-overlay" id="modalAddPhoto">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="addPhotoTitle">📸 Ajouter des photos</h3>
+      <button class="modal-close" onclick="closeModal('modalAddPhoto')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Photos à ajouter</label>
+        <div class="file-drop" id="aDrop">
+          <input type="file" id="aFile" accept="image/*" multiple>
+          <div class="file-drop-icon">🖼️</div>
+          <p><strong>Cliquez</strong> ou déposez vos images ici</p>
+        </div>
+        <div class="previews-grid" id="aGrid"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modalAddPhoto')">Annuler</button>
+      <button class="btn-save" id="saveAddBtn">📸 Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div class="ci" id="cIcon">⚠️</div>
+    <h3 id="cTitle"></h3>
+    <p id="cText"></p>
+    <div class="confirm-btns">
+      <button class="cc" onclick="closeConfirm()">Annuler</button>
+      <button class="co" id="cOk">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG AIRTABLE ──────────────────────────────────────────────────────────
+
+
+
+
+
+
+// ─── CONFIG ADMIN ─────────────────────────────────────────────────────────────
+// ⚠️ Changez ce mot de passe !
+const ADMIN_PASSWORD = 'osmoseur2024';
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+const EMOJIS = ['🏠','🏡','🏢','🏗️','🔧','🚿','🪟','🪚','⚡','🌿'];
+let clients = [];
+let activeId = null, curSlide = 0, addTarget = null;
+let nImgs = [], aImgs = [];
+let isAdmin = false;
+
+// ─── AIRTABLE API ─────────────────────────────────────────────────────────────
+const PROXY = "/.netlify/functions/airtable";
+async function atFetch(url, options = {}) {
+  // Convert Airtable URL to proxy URL
+  const proxyUrl = url.replace(/https://api.airtable.com/v0/[^/]+/[^/?]+/, PROXY);
+  const res = await fetch(proxyUrl, { ...options });
+  if (!res.ok) throw new Error(`Airtable error: ${res.status}`);
+  return res.json();
+}
+
+async function loadClients() {
+  try {
+    setLoading(true, 'Chargement…');
+    let allRecords = [], offset = null;
+    do {
+      const url = PROXY + "?pageSize=100" + (offset ? `&offset=${offset}` : "");
+      const data = await atFetch(url);
+      allRecords = allRecords.concat(data.records);
+      offset = data.offset;
+    } while (offset);
+
+    clients = allRecords.map(r => ({
+      id: r.id,
+      client: r.fields.client || '',
+      loc: r.fields.loc || '',
+      note: r.fields.note || '',
+      lat: parseFloat(r.fields.lat) || 0,
+      lng: parseFloat(r.fields.lng) || 0,
+      date: r.fields.date || '',
+      emoji: r.fields.emoji || '📷',
+      // Les photos Airtable sont des pièces jointes avec url
+      photos: (r.fields.photo || []).map(att => ({ id: att.id, url: att.url, thumb: att.thumbnails?.large?.url || att.url }))
+    }));
+    render();
+  } catch(e) {
+    console.error(e);
+    document.getElementById('photoList').innerHTML = `<div class="empty-state"><div class="emoji">❌</div><p>Erreur de connexion à Airtable.<br>${e.message}</p></div>`;
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function createClient(fields, imageFiles) {
+  try {
+    setLoading(true, 'Enregistrement…');
+    // 1. Créer le client sans photos
+    const body = { fields: {
+      client: fields.client, loc: fields.loc, note: fields.note,
+      lat: fields.lat, lng: fields.lng, date: fields.date, emoji: fields.emoji
+    }};
+    const created = await atFetch(PROXY, { method: 'POST', body: JSON.stringify(body) });
+
+    // 2. Si des photos, les uploader via URL (on encode en base64 upload)
+    if (imageFiles.length > 0) {
+      await uploadPhotosToRecord(created.id, imageFiles);
+    }
+    await loadClients();
+    return created.id;
+  } catch(e) {
+    alert('Erreur lors de l\'enregistrement : ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function uploadPhotosToRecord(recordId, imageDataList) {
+  // Airtable accepte les URLs de fichiers. On utilise l'API d'upload via form-data
+  // Pour chaque image (base64), on crée un upload via l'endpoint content
+  const attachments = [];
+  for (const imgData of imageDataList) {
+    // Convertir base64 en Blob
+    const blob = dataURLtoBlob(imgData.data);
+    const formData = new FormData();
+    formData.append('file', blob, 'photo.jpg');
+    formData.append('filename', 'photo_client.jpg');
+
+    try {
+      const uploadRes = await fetch(
+        `https://content.airtable.com/v0/${AT_BASE}/${recordId}/photo/uploadAttachment`,
+        { method: 'POST', headers: { 'Authorization': `Bearer ${AT_TOKEN}` }, body: formData }
+      );
+      if (uploadRes.ok) {
+        const uploadData = await uploadRes.json();
+        attachments.push({ id: uploadData.id });
+      }
+    } catch(e) { console.error('Upload error:', e); }
+  }
+}
+
+async function addPhotosToClient(recordId, imageDataList) {
+  try {
+    setLoading(true, 'Ajout des photos…');
+    for (const imgData of imageDataList) {
+      const blob = dataURLtoBlob(imgData.data);
+      const formData = new FormData();
+      formData.append('file', blob, 'photo.jpg');
+      await fetch(
+        `https://content.airtable.com/v0/${AT_BASE}/${recordId}/photo/uploadAttachment`,
+        { method: 'POST', headers: { 'Authorization': `Bearer ${AT_TOKEN}` }, body: formData }
+      );
+    }
+    await loadClients();
+    const c = clients.find(x => x.id === recordId);
+    if (c) { curSlide = Math.max(0, c.photos.length - imageDataList.length); renderGallery(c); }
+  } catch(e) {
+    alert('Erreur upload : ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function deleteClient(recordId) {
+  try {
+    setLoading(true, 'Suppression…');
+    await atFetch(`${PROXY}?recordId=${recordId}`, { method: 'DELETE' });
+    clients = clients.filter(x => x.id !== recordId);
+    if (activeId === recordId) { activeId = null; document.getElementById('popup').classList.remove('visible'); }
+    render();
+  } catch(e) {
+    alert('Erreur suppression : ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function deletePhoto(recordId, photoIndex) {
+  // Pour supprimer une photo Airtable, on met à jour le champ en retirant la pièce jointe
+  const c = clients.find(x => x.id === recordId);
+  if (!c) return;
+  try {
+    setLoading(true, 'Suppression photo…');
+    const remaining = c.photos.filter((_, i) => i !== photoIndex).map(p => ({ id: p.id }));
+    await atFetch(`${PROXY}?recordId=${recordId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ fields: { photo: remaining } })
+    });
+    await loadClients();
+    const updated = clients.find(x => x.id === recordId);
+    if (updated) { if (curSlide >= updated.photos.length) curSlide = Math.max(0, updated.photos.length - 1); renderGallery(updated); }
+  } catch(e) {
+    alert('Erreur suppression photo : ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function dataURLtoBlob(dataURL) {
+  const arr = dataURL.split(','), mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]); let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while(n--) u8arr[n] = bstr.charCodeAt(n);
+  return new Blob([u8arr], { type: mime });
+}
+
+function setLoading(show, msg = '') {
+  document.getElementById('loadingBar').classList.toggle('visible', show);
+  const lm = document.getElementById('loadingMsg');
+  lm.textContent = msg ? `⏳ ${msg}` : '';
+  lm.classList.toggle('visible', show && !!msg);
+}
+
+// ─── MAP BOUNDS ───────────────────────────────────────────────────────────────
+const B = { latMin:14.38, latMax:14.88, lngMin:-61.24, lngMax:-60.80 };
+function toPercent(lat, lng) {
+  return { x:(lng-B.lngMin)/(B.lngMax-B.lngMin)*100, y:(1-(lat-B.latMin)/(B.latMax-B.latMin))*100 };
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function render(q='') {
+  const list = document.getElementById('photoList');
+  const f = clients.filter(c => c.client.toLowerCase().includes(q.toLowerCase()) || c.loc.toLowerCase().includes(q.toLowerCase()));
+  if (!f.length) {
+    list.innerHTML = `<div class="empty-state"><div class="emoji">${q?'🔍':'📍'}</div><p>${q?'Aucun résultat.':'Aucun client.'}</p></div>`;
+  } else {
+    list.innerHTML = f.map(c => {
+      const fp = c.photos.length ? c.photos[0].thumb : null;
+      return `<div class="client-item ${activeId===c.id?'active':''}">
+        <div class="client-item-header" onclick="selectClient('${c.id}')">
+          <div class="client-thumb">
+            ${fp?`<img src="${fp}" alt="" crossorigin="anonymous">`:`<span>${c.emoji}</span>`}
+            ${c.photos.length>1?`<span class="photo-count">${c.photos.length}</span>`:''}
+          </div>
+          <div class="client-info">
+            <div class="client-name">${c.client}</div>
+            <div class="client-loc">📍 ${c.loc}</div>
+            <div class="client-date">${fmtDate(c.date)}</div>
+          </div>
+          <div class="client-actions">
+            <button class="btn-del" onclick="event.stopPropagation();askDelClient('${c.id}')">🗑</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('pinsOverlay').innerHTML = clients.map(c => {
+    if (!c.lat || !c.lng) return '';
+    const {x,y} = toPercent(c.lat, c.lng);
+    return `<div class="map-pin ${activeId===c.id?'active':''}" style="left:${x}%;top:${y}%" onclick="selectClient('${c.id}')" title="${c.client}">
+      <div class="pin-bubble"><div class="pin-inner">${c.emoji}</div></div>
+    </div>`;
+  }).join('');
+
+  const n = clients.length;
+  document.getElementById('counter').textContent = n===0?'Aucun client':n===1?'1 client':`${n} clients`;
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+}
+
+// ─── SELECT → POPUP ───────────────────────────────────────────────────────────
+function selectClient(id) {
+  activeId = id; curSlide = 0;
+  const c = clients.find(x=>x.id===id); if (!c) return;
+  document.getElementById('popupClient').textContent = c.client;
+  document.getElementById('popupLoc').textContent    = '📍 '+c.loc;
+  document.getElementById('popupNote').textContent   = c.note||'';
+  document.getElementById('popupDate').textContent   = fmtDate(c.date);
+  renderGallery(c);
+  const {x,y} = toPercent(c.lat, c.lng);
+  const m = document.querySelector('.map-container');
+  let left = x/100*m.offsetWidth, top = y/100*m.offsetHeight - 220;
+  left = Math.min(Math.max(left,10), m.offsetWidth-295);
+  top  = Math.min(Math.max(top,10), m.offsetHeight-370);
+  const p = document.getElementById('popup');
+  p.style.left=left+'px'; p.style.top=top+'px';
+  p.classList.add('visible');
+  render(document.getElementById('searchInput').value);
+}
+
+function renderGallery(c) {
+  const photos=c.photos||[];
+  const slides=document.getElementById('gallerySlides');
+  const counter=document.getElementById('galCounter');
+  const prev=document.getElementById('galPrev');
+  const next=document.getElementById('galNext');
+  const del=document.getElementById('galDelPhoto');
+  if (!photos.length) {
+    slides.innerHTML=`<div class="gallery-slide visible" style="background:linear-gradient(135deg,var(--sea),var(--turquoise))">${c.emoji}</div>`;
+    counter.textContent='Aucune photo'; prev.disabled=next.disabled=true; del.style.display='none'; return;
+  }
+  slides.innerHTML=photos.map((p,i)=>`
+    <div class="gallery-slide ${i===curSlide?'visible':''}">
+      <img src="${p.url}" alt="photo ${i+1}" crossorigin="anonymous" style="width:100%;height:100%;object-fit:cover">
+    </div>`).join('');
+  counter.textContent=`${curSlide+1} / ${photos.length}`;
+  prev.disabled=curSlide===0; next.disabled=curSlide===photos.length-1;
+  del.style.display='block';
+}
+
+document.getElementById('galPrev').onclick=()=>{const c=clients.find(x=>x.id===activeId);if(c&&curSlide>0){curSlide--;renderGallery(c);}};
+document.getElementById('galNext').onclick=()=>{const c=clients.find(x=>x.id===activeId);if(c&&curSlide<c.photos.length-1){curSlide++;renderGallery(c);}};
+document.getElementById('galDelPhoto').onclick=()=>{
+  if(!isAdmin) return;
+  const c=clients.find(x=>x.id===activeId); if(!c||!c.photos.length) return;
+  askConfirm('🗑️','Supprimer cette photo ?',`Cette photo de ${c.client} sera définitivement supprimée.`,()=>deletePhoto(c.id, curSlide));
+};
+document.getElementById('popupClose').onclick=()=>{document.getElementById('popup').classList.remove('visible');activeId=null;render(document.getElementById('searchInput').value);};
+
+// ─── AJOUTER PHOTOS ───────────────────────────────────────────────────────────
+document.getElementById('popAddPhoto').onclick=()=>{
+  if(!isAdmin||!activeId) return;
+  addTarget=activeId;
+  const c=clients.find(x=>x.id===activeId);
+  document.getElementById('addPhotoTitle').textContent=`📸 Ajouter des photos — ${c.client}`;
+  aImgs=[]; document.getElementById('aGrid').innerHTML=''; document.getElementById('aFile').value='';
+  document.getElementById('modalAddPhoto').classList.add('visible');
+};
+document.getElementById('saveAddBtn').onclick=async()=>{
+  if(!aImgs.length) return alert('Veuillez sélectionner au moins une photo.');
+  closeModal('modalAddPhoto');
+  await addPhotosToClient(addTarget, aImgs);
+};
+
+// ─── SUPPRIMER CLIENT ─────────────────────────────────────────────────────────
+function askDelClient(id) {
+  if(!isAdmin) return;
+  const c=clients.find(x=>x.id===id);
+  askConfirm('🗑️',`Supprimer ${c.client} ?`,`Ce client et ses ${c.photos.length} photo(s) seront définitivement supprimés d'Airtable.`,()=>deleteClient(id));
+}
+document.getElementById('popDelClient').onclick=()=>{if(activeId&&isAdmin) askDelClient(activeId);};
+
+// ─── MODAL NOUVEAU CLIENT ─────────────────────────────────────────────────────
+document.getElementById('openModalBtn').onclick=()=>{
+  if(!isAdmin) return;
+  nImgs=[]; document.getElementById('nGrid').innerHTML=''; document.getElementById('nGps').innerHTML='';
+  ['nName','nLoc','nNote','nLat','nLng'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('nDate').value=new Date().toISOString().split('T')[0];
+  document.getElementById('nFile').value='';
+  document.getElementById('modalNew').classList.add('visible');
+};
+
+document.getElementById('saveNewBtn').onclick=async()=>{
+  const client=document.getElementById('nName').value.trim();
+  const loc=document.getElementById('nLoc').value.trim();
+  const lat=parseFloat(document.getElementById('nLat').value);
+  const lng=parseFloat(document.getElementById('nLng').value);
+  if(!client||!loc) return alert('Merci de renseigner le nom et le lieu.');
+  if(isNaN(lat)||isNaN(lng)) return alert('Coordonnées GPS invalides.\nEx: Latitude 14.65, Longitude -61.00');
+  const fields = {
+    client, loc, note: document.getElementById('nNote').value.trim(),
+    lat, lng, date: document.getElementById('nDate').value,
+    emoji: EMOJIS[Math.floor(Math.random()*EMOJIS.length)]
+  };
+  closeModal('modalNew');
+  const newId = await createClient(fields, nImgs);
+  if (newId) setTimeout(()=>selectClient(newId), 300);
+};
+
+// ─── FILE HANDLERS ────────────────────────────────────────────────────────────
+function setupDrop(dropId,inputId,buffer,gridId,exGps){
+  const drop=document.getElementById(dropId);
+  document.getElementById(inputId).onchange=e=>handleFiles(e.target.files,buffer,gridId,exGps);
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag');};
+  drop.ondragleave=()=>drop.classList.remove('drag');
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');handleFiles(e.dataTransfer.files,buffer,gridId,exGps);};
+}
+setupDrop('nDrop','nFile',nImgs,'nGrid',true);
+setupDrop('aDrop','aFile',aImgs,'aGrid',false);
+
+function handleFiles(files,buffer,gridId,exGps){
+  Array.from(files).forEach(file=>{
+    if(!file.type.startsWith('image/')) return;
+    const br=new FileReader();
+    br.onload=bev=>{
+      let hasGps=false;
+      if(exGps){
+        const gps=extractExifGPS(bev.target.result);
+        if(gps&&!document.getElementById('nLat').value){
+          document.getElementById('nLat').value=gps.lat;
+          document.getElementById('nLng').value=gps.lng;
+          document.getElementById('nGps').innerHTML=`<div class="gps-banner gps-ok">✅ GPS extrait — <span style="font-family:monospace">${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}</span></div>`;
+          hasGps=true;
+        } else if(!document.getElementById('nLat').value){
+          document.getElementById('nGps').innerHTML=`<div class="gps-banner gps-no">⚠️ Aucun GPS — saisir manuellement</div>`;
+        }
+      }
+      const ir=new FileReader();
+      ir.onload=iev=>{const entry={data:iev.target.result,hasGps};buffer.push(entry);addPreview(entry,buffer,gridId);};
+      ir.readAsDataURL(file);
+    };
+    br.readAsArrayBuffer(file);
+  });
+}
+
+function addPreview(entry,buffer,gridId){
+  const grid=document.getElementById(gridId);
+  const card=document.createElement('div'); card.className='preview-card';
+  card.innerHTML=`<img src="${entry.data}" alt="">${entry.hasGps?'<span class="gps-badge">GPS ✓</span>':''}<button class="rm-btn">✕</button>`;
+  card.querySelector('.rm-btn').onclick=()=>{const i=buffer.indexOf(entry);if(i>-1)buffer.splice(i,1);card.remove();};
+  grid.appendChild(card);
+}
+
+// ─── EXIF GPS ─────────────────────────────────────────────────────────────────
+function extractExifGPS(buf){
+  try{
+    const v=new DataView(buf);
+    if(v.getUint16(0)!==0xFFD8) return null;
+    let o=2;
+    while(o<v.byteLength-2){
+      const mk=v.getUint16(o);o+=2;
+      if(mk===0xFFE1){const len=v.getUint16(o);const hdr=String.fromCharCode(v.getUint8(o+2),v.getUint8(o+3),v.getUint8(o+4),v.getUint8(o+5));if(hdr==='Exif') return parseGPS(buf,o+8,len-8);o+=len;}
+      else if((mk&0xFF00)===0xFF00){o+=v.getUint16(o);}
+      else break;
+    }
+  }catch(e){}
+  return null;
+}
+function parseGPS(buf,start,len){
+  try{
+    const v=new DataView(buf,start,len);
+    const le=v.getUint16(0)===0x4949;
+    const ifd=v.getUint32(4,le);
+    let ptr=null;
+    const cnt=v.getUint16(ifd,le);
+    for(let i=0;i<cnt;i++){const e=ifd+2+i*12;if(v.getUint16(e,le)===0x8825){ptr=v.getUint32(e+8,le);break;}}
+    if(ptr===null) return null;
+    const gps={};
+    const gc=v.getUint16(ptr,le);
+    for(let i=0;i<gc;i++){
+      const e=ptr+2+i*12;
+      const tag=v.getUint16(e,le),type=v.getUint16(e+2,le),count=v.getUint32(e+4,le),vo=v.getUint32(e+8,le);
+      if(type===5&&count===3){const r=[];for(let j=0;j<3;j++){const n=v.getUint32(vo+j*8,le),d=v.getUint32(vo+j*8+4,le);r.push(d?n/d:0);}gps[tag]=r;}
+      else if(type===2){gps[tag]=String.fromCharCode(count<=4?(v.getUint32(e+8,le)&0xFF):v.getUint8(vo));}
+    }
+    if(!gps[2]||!gps[4]) return null;
+    let lat=gps[2][0]+gps[2][1]/60+gps[2][2]/3600; if(String(gps[1]).trim()==='S') lat=-lat;
+    let lng=gps[4][0]+gps[4][1]/60+gps[4][2]/3600; if(String(gps[3]).trim()==='W') lng=-lng;
+    if(isNaN(lat)||isNaN(lng)||(lat===0&&lng===0)) return null;
+    return {lat:parseFloat(lat.toFixed(6)),lng:parseFloat(lng.toFixed(6))};
+  }catch(e){return null;}
+}
+
+// ─── ADMIN ────────────────────────────────────────────────────────────────────
+function setAdmin(val){
+  isAdmin=val;
+  document.body.classList.toggle('is-admin',val);
+  document.getElementById('lockBtn').textContent=val?'🔓':'🔒';
+  render(document.getElementById('searchInput').value);
+}
+document.getElementById('lockBtn').onclick=()=>{
+  if(isAdmin){setAdmin(false);}
+  else{
+    document.getElementById('pwInput').value='';
+    document.getElementById('loginErr').textContent='';
+    document.getElementById('pwInput').classList.remove('err');
+    document.getElementById('loginOverlay').classList.add('visible');
+    setTimeout(()=>document.getElementById('pwInput').focus(),100);
+  }
+};
+document.getElementById('logoutBtn').onclick=()=>setAdmin(false);
+document.getElementById('loginDismiss').onclick=()=>document.getElementById('loginOverlay').classList.remove('visible');
+document.getElementById('eyeBtn').onclick=()=>{const inp=document.getElementById('pwInput');inp.type=inp.type==='password'?'text':'password';};
+function tryLogin(){
+  const val=document.getElementById('pwInput').value;
+  if(val===ADMIN_PASSWORD){document.getElementById('loginOverlay').classList.remove('visible');setAdmin(true);}
+  else{const inp=document.getElementById('pwInput');inp.classList.add('err');document.getElementById('loginErr').textContent='Mot de passe incorrect.';setTimeout(()=>inp.classList.remove('err'),400);inp.value='';inp.focus();}
+}
+document.getElementById('loginSubmit').onclick=tryLogin;
+document.getElementById('pwInput').onkeydown=e=>{if(e.key==='Enter')tryLogin();};
+
+// ─── CONFIRM ──────────────────────────────────────────────────────────────────
+let _cb=null;
+function askConfirm(icon,title,text,cb){document.getElementById('cIcon').textContent=icon;document.getElementById('cTitle').textContent=title;document.getElementById('cText').textContent=text;_cb=cb;document.getElementById('confirmOverlay').classList.add('visible');}
+function closeConfirm(){document.getElementById('confirmOverlay').classList.remove('visible');}
+document.getElementById('cOk').onclick=()=>{closeConfirm();if(_cb){_cb();_cb=null;}};
+
+function closeModal(id){document.getElementById(id).classList.remove('visible');}
+document.getElementById('searchInput').oninput=e=>render(e.target.value);
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+loadClients();
+</script>
+</body>
+</html>
